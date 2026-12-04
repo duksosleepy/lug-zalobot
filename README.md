@@ -1,6 +1,6 @@
 # lug-zalobot
 
-Zalo Bot service built with **MicroPie** (ASGI web framework), **python-zalo-bot**, and **APSW** (SQLite).
+Zalo Bot service built with **MicroPie** (ASGI web framework), **python-zalo-bot**, and **APSW** (SQLite) for `bot.lug.info.vn`.
 
 ## Features
 
@@ -21,6 +21,8 @@ Zalo Bot service built with **MicroPie** (ASGI web framework), **python-zalo-bot
 | `ZALO_BASE_URL` | `https://bot-api.zapps.me` | Optional Zalo Bot API base URL |
 | `ZALO_WEBHOOK_SECRET` | `""` | Secret token (8-256 chars) checked against `X-Bot-Api-Secret-Token` |
 | `API_KEY` | `""` | Optional key required via `X-API-Key` or `Authorization: Bearer` on `/send` and `/users` |
+| `DOMAIN` | `bot.lug.info.vn` | Public domain for the Zalo Bot service |
+| `WEBHOOK_URL` | `https://bot.lug.info.vn/webhook` | Public HTTPS webhook URL registered with Zalo |
 | `DB_PATH` | `~/mise-data/lug-zalobot/zalobot.db` | SQLite database file path (supports `~` expansion) |
 | `HOST` | `0.0.0.0` | Server bind host |
 | `PORT` | `8000` | Server bind port |
@@ -32,18 +34,16 @@ Zalo Bot service built with **MicroPie** (ASGI web framework), **python-zalo-bot
 
 ```bash
 cp .env.example .env
-# Edit .env and fill in ZALO_BOT_TOKEN, ZALO_WEBHOOK_SECRET, API_KEY, etc.
 ```
 
-`lug-zalobot` automatically loads `.env` from the current directory (or you can pass `--env-file /path/to/.env`).
+`lug-zalobot` automatically loads `.env` from the current directory (or pass `--env-file /path/to/.env`).
 
 ### 2. Run as a `uv` daemon via `mise` / `pitchfork`
 
 ```bash
 mise trust
-mise run dev                 # Starts the zalobot uv daemon and opens pitchfork TUI
+mise run dev
 
-# Or manage the daemon directly:
 mise daemons start zalobot
 mise daemons status
 mise daemons logs zalobot
@@ -56,10 +56,10 @@ mise daemons stop zalobot
 uv run --env-file .env lug-zalobot serve --host 0.0.0.0 --port 8000
 ```
 
-### 4. Register your public HTTPS webhook URL with Zalo
+### 4. Register `https://bot.lug.info.vn/webhook` with Zalo
 
 ```bash
-uv run --env-file .env lug-zalobot set-webhook https://your-public-domain.com/webhook
+uv run --env-file .env lug-zalobot set-webhook
 uv run --env-file .env lug-zalobot webhook-info
 uv run --env-file .env lug-zalobot test-webhook
 ```
@@ -67,7 +67,7 @@ uv run --env-file .env lug-zalobot test-webhook
 ### 5. Trigger a Zalo message from a third-party app
 
 ```bash
-curl -X POST http://localhost:8000/send \
+curl -X POST https://bot.lug.info.vn/send \
   -H "Content-Type: application/json" \
   -H "X-API-Key: my-third-party-api-key" \
   -d '{
@@ -80,5 +80,5 @@ curl -X POST http://localhost:8000/send \
 
 ```bash
 curl -H "X-API-Key: my-third-party-api-key" \
-  "http://localhost:8000/users?phone=0912345678"
+  "https://bot.lug.info.vn/users?phone=0912345678"
 ```

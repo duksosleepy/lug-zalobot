@@ -10,6 +10,7 @@ from typing import Optional, Union
 from zalo_bot.constants import BASE_URL
 
 DEFAULT_DB_PATH = "~/mise-data/lug-zalobot/zalobot.db"
+DEFAULT_DOMAIN = "bot.lug.info.vn"
 DEFAULT_REQUEST_PHONE_PROMPT = (
     "Vui lòng gửi số điện thoại của bạn (ví dụ: 0912345678) để hoàn tất liên kết tài khoản."
 )
@@ -111,6 +112,8 @@ class Settings:
     webhook_secret: str = ""
     api_key: str = ""
     db_path: str = DEFAULT_DB_PATH
+    domain: str = DEFAULT_DOMAIN
+    webhook_url: str = f"https://{DEFAULT_DOMAIN}/webhook"
     host: str = "0.0.0.0"
     port: int = 8000
     auto_reply: bool = True
@@ -143,12 +146,19 @@ class Settings:
             else str(Path(raw_db_path).expanduser())
         )
 
+        domain = os.getenv("DOMAIN", DEFAULT_DOMAIN).strip() or DEFAULT_DOMAIN
+        webhook_url = (
+            os.getenv("WEBHOOK_URL", "").strip() or f"https://{domain}/webhook"
+        )
+
         return cls(
             bot_token=os.getenv("ZALO_BOT_TOKEN", "").strip(),
             zalo_base_url=os.getenv("ZALO_BASE_URL", BASE_URL).strip() or BASE_URL,
             webhook_secret=os.getenv("ZALO_WEBHOOK_SECRET", "").strip(),
             api_key=os.getenv("API_KEY", "").strip(),
             db_path=db_path,
+            domain=domain,
+            webhook_url=webhook_url,
             host=os.getenv("HOST", "0.0.0.0").strip() or "0.0.0.0",
             port=port,
             auto_reply=_env_bool("AUTO_REPLY", True),

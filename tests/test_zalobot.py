@@ -166,6 +166,8 @@ class ConfigDotenvTests(unittest.TestCase):
                 self.assertEqual(settings.request_phone_prompt, "Line1\nLine2")
                 self.assertIsInstance(settings.phone_saved_reply, str)
                 self.assertIn("{phone}", settings.phone_saved_reply)
+                self.assertEqual(settings.domain, "bot.lug.info.vn")
+                self.assertEqual(settings.webhook_url, "https://bot.lug.info.vn/webhook")
                 self.assertEqual(
                     settings.db_path,
                     str(Path(tmpdir) / "mise-data" / "lug-zalobot" / "zalobot.db"),
@@ -454,7 +456,12 @@ class AppIntegrationTests(unittest.IsolatedAsyncioTestCase):
             ) as client:
                 r1 = await client.get("/health")
                 self.assertEqual(r1.status_code, 200)
-                self.assertTrue(r1.json()["ok"])
+                health_json = r1.json()
+                self.assertTrue(health_json["ok"])
+                self.assertEqual(health_json["domain"], "bot.lug.info.vn")
+                self.assertEqual(
+                    health_json["webhook_url"], "https://bot.lug.info.vn/webhook"
+                )
 
                 r2 = await client.post(
                     "/webhook",

@@ -35,7 +35,12 @@ def _build_parser() -> argparse.ArgumentParser:
     serve_cmd.add_argument("--port", type=int, default=None, help="Bind port (default: PORT env or 8000)")
 
     set_wh = sub.add_parser("set-webhook", help="Register webhook URL with Zalo Bot Platform")
-    set_wh.add_argument("url", help="Public HTTPS webhook URL (e.g. https://example.com/webhook)")
+    set_wh.add_argument(
+        "url",
+        nargs="?",
+        default=None,
+        help="Public HTTPS webhook URL (defaults to https://bot.lug.info.vn/webhook or WEBHOOK_URL)",
+    )
     set_wh.add_argument(
         "--secret-token",
         default=None,
@@ -84,8 +89,9 @@ def main(argv: Optional[Sequence[str]] = None) -> None:
                 file=sys.stderr,
             )
             raise SystemExit(1)
-        ok = bot.set_webhook(url=args.url, secret_token=secret)
-        print(json.dumps({"ok": ok, "url": args.url}))
+        target_url = args.url or settings.webhook_url
+        ok = bot.set_webhook(url=target_url, secret_token=secret)
+        print(json.dumps({"ok": ok, "url": target_url}))
     elif cmd == "webhook-info":
         info = bot.get_webhook_info()
         print(info.to_json() if info else json.dumps({}))

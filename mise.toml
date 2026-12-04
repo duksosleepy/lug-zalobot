@@ -9,6 +9,8 @@ pitchfork = "2.32.2"
 [env]
 _.file = { path = ".env", required = false }
 MISE_DATA_ROOT = "{{ env.HOME }}/mise-data/lug-zalobot"
+DOMAIN = "bot.lug.info.vn"
+WEBHOOK_URL = "https://bot.lug.info.vn/webhook"
 
 [daemons.zalobot]
 run = '''
@@ -30,6 +32,16 @@ if [ -f .env ]; then
   exec uv run --env-file .env lug-zalobot serve
 else
   exec uv run lug-zalobot serve
+fi
+'''
+
+[tasks.set-webhook]
+description = "Register https://bot.lug.info.vn/webhook with Zalo Bot Platform"
+run = '''
+if [ -f .env ]; then
+  exec uv run --env-file .env lug-zalobot set-webhook
+else
+  exec uv run lug-zalobot set-webhook
 fi
 '''
 

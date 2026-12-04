@@ -101,6 +101,8 @@ class ZaloBotApp(App):
             {
                 "ok": True,
                 "service": "lug-zalobot",
+                "domain": self.settings.domain,
+                "webhook_url": self.settings.webhook_url,
                 "bot_configured": self.service.bot is not None,
                 "endpoints": {
                     "webhook": "POST /webhook",
