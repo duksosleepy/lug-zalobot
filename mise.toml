@@ -1,0 +1,43 @@
+[settings]
+experimental = true
+
+[tools]
+python = "3.14.6"
+uv = "0.13.10"
+pitchfork = "2.32.2"
+
+[env]
+_.file = { path = ".env", required = false }
+MISE_DATA_ROOT = "{{ env.HOME }}/mise-data/lug-zalobot"
+
+[daemons.zalobot]
+run = '''
+mkdir -p "$HOME/mise-data/lug-zalobot"
+if [ -f .env ]; then
+  exec uv run --env-file .env lug-zalobot serve
+else
+  exec uv run lug-zalobot serve
+fi
+'''
+ready_port = 8000
+ready_cmd = "curl -fsS http://127.0.0.1:${PORT:-8000}/health"
+
+[tasks.serve]
+description = "Run the MicroPie Zalo Bot server in the foreground"
+run = '''
+mkdir -p "$HOME/mise-data/lug-zalobot"
+if [ -f .env ]; then
+  exec uv run --env-file .env lug-zalobot serve
+else
+  exec uv run lug-zalobot serve
+fi
+'''
+
+[tasks.test]
+description = "Run unit and integration tests"
+run = "uv run python -m unittest discover -s tests -v"
+
+[tasks.dev]
+description = "Start the Zalo Bot uv daemon and open Pitchfork TUI"
+daemons = ["zalobot"]
+run = "mise daemons tui"

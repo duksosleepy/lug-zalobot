@@ -1,0 +1,21 @@
+[project]
+name = "lug-zalobot"
+version = "0.1.0"
+description = "Add your description here"
+readme = "README.md"
+authors = [
+    { name = "Song Khoi", email = "songkhoi123@gmail.com" }
+]
+requires-python = ">=3.13"
+dependencies = [
+    "apsw>=3.54.1.0",
+    "micropie>=0.32",
+    "python-zalo-bot>=0.2.0",
+]
+
+[project.scripts]
+lug-zalobot = "lug_zalobot:main"
+
+[build-system]
+requires = ["uv_build>=0.13.10,<0.14.0"]
+build-backend = "uv_build"
