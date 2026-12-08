@@ -174,6 +174,9 @@ class ZaloBotService:
         bool,
     ]:
         """Extract ``(event_name, user_id, chat_id, display_name, account_name, text, is_bot)``."""
+        if isinstance(payload.get("result"), Mapping) and "message" not in payload:
+            payload = payload["result"]
+
         event_name = payload.get("event_name")
         update: Optional[Update] = None
         try:
@@ -195,7 +198,7 @@ class ZaloBotService:
                 chat_id,
                 display_name,
                 account_name,
-                msg.text,
+                msg.text or msg.caption,
                 is_bot,
             )
 
@@ -211,7 +214,7 @@ class ZaloBotService:
         chat_id = str(raw_cid) if raw_cid is not None else None
         display_name = from_raw.get("display_name")
         account_name = from_raw.get("account_name")
-        text = msg_raw.get("text")
+        text = msg_raw.get("text") or msg_raw.get("caption")
         is_bot = bool(from_raw.get("is_bot", False))
         return event_name, user_id, chat_id, display_name, account_name, text, is_bot
 
@@ -282,6 +285,14 @@ class ZaloBotService:
                         record.chat_id,
                         exc,
                     )
+
+        logger.info(
+            "Processed webhook event=%s user_id=%s phone_captured=%s replied=%s",
+            event_name,
+            user_id,
+            phone_captured,
+            replied,
+        )
 
         return WebhookResult(
             handled=True,

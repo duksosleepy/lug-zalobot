@@ -108,27 +108,44 @@ def _make_fake_bot() -> Any:
 
 class PhoneTests(unittest.TestCase):
     def test_normalize_vietnam_variants(self) -> None:
+        self.assertEqual(normalize_phone("0949662951"), "+84949662951")
+        self.assertEqual(normalize_phone("0949 662 951"), "+84949662951")
+        self.assertEqual(normalize_phone("0949.662.951"), "+84949662951")
+        self.assertEqual(normalize_phone("(094) 966-2951"), "+84949662951")
         self.assertEqual(normalize_phone("0912345678"), "+84912345678")
         self.assertEqual(normalize_phone("0912 345 678"), "+84912345678")
         self.assertEqual(normalize_phone("84912345678"), "+84912345678")
         self.assertEqual(normalize_phone("+84 912-345-678"), "+84912345678")
         self.assertEqual(normalize_phone("0084912345678"), "+84912345678")
+        self.assertEqual(normalize_phone("\u200e0949\u200b662951"), "+84949662951")
 
     def test_normalize_international_and_invalid(self) -> None:
         self.assertEqual(normalize_phone("+1 415 555 0123"), "+14155550123")
+        self.assertEqual(normalize_phone("14155550123"), "+14155550123")
         self.assertIsNone(normalize_phone(""))
         self.assertIsNone(normalize_phone("12345"))
+        self.assertIsNone(normalize_phone("1234567890"))
         self.assertIsNone(normalize_phone("not-a-phone"))
 
     def test_extract_from_text(self) -> None:
+        self.assertEqual(extract_phone_from_text("0949662951"), "+84949662951")
         self.assertEqual(
             extract_phone_from_text("Số điện thoại của mình là 0987 654 321 nhé"),
             "+84987654321",
         )
         self.assertEqual(
+            extract_phone_from_text("sdt: 0949.662.951"),
+            "+84949662951",
+        )
+        self.assertEqual(
+            extract_phone_from_text("sdt0949662951"),
+            "+84949662951",
+        )
+        self.assertEqual(
             extract_phone_from_text("/register +84987654321"),
             "+84987654321",
         )
+        self.assertIsNone(extract_phone_from_text("Đơn hàng 1234567890"))
         self.assertIsNone(extract_phone_from_text("Xin chào bot!"))
 
 
@@ -398,6 +415,31 @@ class AppIntegrationTests(unittest.IsolatedAsyncioTestCase):
         self.assertTrue(data["phone_captured"])
         self.assertEqual(data["user"]["user_id"], "user-struct-1")
         self.assertEqual(data["user"]["phone_number"], "+84909111222")
+
+        status, _, raw = await call_asgi(
+            self.app,
+            "POST",
+            "/webhook",
+            headers=headers,
+            json_body={
+                "ok": True,
+                "result": {
+                    "event_name": "message.text.received",
+                    "message": {
+                        "message_id": "m-wrap-1",
+                        "date": 1749632637199,
+                        "from": {"id": "user-vn-1", "display_name": "VN User", "is_bot": False},
+                        "chat": {"id": "chat-vn-1", "chat_type": "PRIVATE"},
+                        "text": "0949662951",
+                    },
+                },
+            },
+        )
+        self.assertEqual(status, 200)
+        wrapped = json.loads(raw)
+        self.assertTrue(wrapped["handled"])
+        self.assertTrue(wrapped["phone_captured"])
+        self.assertEqual(wrapped["user"]["phone_number"], "+84949662951")
 
     async def test_send_error_cases(self) -> None:
         headers = {"X-API-Key": "third-party-key"}

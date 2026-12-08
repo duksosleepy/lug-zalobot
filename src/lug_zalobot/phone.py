@@ -1,69 +1,113 @@
-"""Phone number normalization and extraction helpers."""
+"""Phone number normalization and extraction helpers powered by ``phonenumbers``."""
 
 from __future__ import annotations
 
 import re
+import unicodedata
 from typing import Optional
 
-_PHONE_CANDIDATE_RE = re.compile(
-    r"(?<!\w)(\+?\d[\d\s.\-()]{7,18}\d)(?!\w)"
-)
+import phonenumbers
+from phonenumbers import Leniency, NumberParseException, PhoneNumberFormat, PhoneNumberMatcher
+
+DEFAULT_REGION = "VN"
+_LOOSE_CANDIDATE_RE = re.compile(r"\+?\d[\d\s.\-()]{7,18}\d")
+_HAS_ALPHA_RE = re.compile(r"[^\W\d_]", re.UNICODE)
 
 
-def normalize_phone(raw: str, default_country_code: str = "84") -> Optional[str]:
-    """Normalize a phone number to canonical E.164 format (e.g. ``+84912345678``).
+def _strip_invisible_chars(text: str) -> str:
+    """Remove invisible Unicode format characters (e.g. bidi marks, zero-width spaces)."""
+    return "".join(ch for ch in text if unicodedata.category(ch) != "Cf")
 
-    Returns ``None`` if the input cannot be parsed as a valid phone number.
+
+def _resolve_region(
+    default_country_code: str = "84",
+    default_region: Optional[str] = None,
+) -> str:
+    if default_region:
+        return default_region.strip().upper()
+    code_str = (default_country_code or "").strip().lstrip("+")
+    if code_str.isdigit():
+        region = phonenumbers.region_code_for_country_code(int(code_str))
+        if region and region != "ZZ":
+            return region
+    return DEFAULT_REGION
+
+
+def _parse_and_format(raw: str, region: Optional[str]) -> Optional[str]:
+    try:
+        parsed = phonenumbers.parse(raw, region)
+    except NumberParseException:
+        return None
+    if not phonenumbers.is_valid_number(parsed):
+        return None
+    return phonenumbers.format_number(parsed, PhoneNumberFormat.E164)
+
+
+def normalize_phone(
+    raw: str,
+    default_country_code: str = "84",
+    *,
+    default_region: Optional[str] = None,
+) -> Optional[str]:
+    """Normalize a phone number to canonical E.164 format (e.g. ``+84949662951``).
+
+    Uses ``phonenumbers`` (Google's libphonenumber) with Vietnam (``VN``) as the
+    default region. Returns ``None`` if the input is not a valid phone number.
     """
     if not raw or not isinstance(raw, str):
         return None
 
-    stripped = raw.strip()
-    if not stripped:
+    cleaned = _strip_invisible_chars(raw).strip()
+    if not cleaned or _HAS_ALPHA_RE.search(cleaned):
         return None
 
-    cleaned = re.sub(r"[\s.\-()]+", "", stripped)
-    if cleaned.startswith("00") and len(cleaned) > 4:
-        cleaned = "+" + cleaned[2:]
+    region = _resolve_region(default_country_code, default_region)
+    formatted = _parse_and_format(cleaned, region)
+    if formatted is not None:
+        return formatted
 
-    if cleaned.startswith("+"):
-        digits = cleaned[1:]
-        if not digits.isdigit() or not (8 <= len(digits) <= 15):
-            return None
-        if digits.startswith("0"):
-            return None
-        return f"+{digits}"
-
-    if not cleaned.isdigit():
-        return None
-
-    if cleaned.startswith("0"):
-        national = cleaned[1:]
-        if not (8 <= len(national) <= 10) or national.startswith("0"):
-            return None
-        return f"+{default_country_code}{national}"
-
-    if cleaned.startswith(default_country_code) and 10 <= len(cleaned) <= 12:
-        national = cleaned[len(default_country_code) :]
-        if national.startswith("0"):
-            national = national[1:]
-        if 8 <= len(national) <= 10:
-            return f"+{default_country_code}{national}"
-
-    if 8 <= len(cleaned) <= 15:
-        return f"+{cleaned}"
+    digits_only = re.sub(r"[\s.\-()]+", "", cleaned)
+    if digits_only.isdigit() and not digits_only.startswith("0") and 8 <= len(digits_only) <= 15:
+        return _parse_and_format(f"+{digits_only}", None)
 
     return None
 
 
-def extract_phone_from_text(text: str, default_country_code: str = "84") -> Optional[str]:
-    """Extract and normalize the first valid phone number found in a message."""
-    if not text:
+def extract_phone_from_text(
+    text: str,
+    default_country_code: str = "84",
+    *,
+    default_region: Optional[str] = None,
+) -> Optional[str]:
+    """Extract and normalize the first valid phone number found in a chat message."""
+    if not text or not isinstance(text, str):
         return None
 
-    for match in _PHONE_CANDIDATE_RE.finditer(text):
-        candidate = match.group(1)
-        normalized = normalize_phone(candidate, default_country_code=default_country_code)
+    cleaned = _strip_invisible_chars(text).strip()
+    if not cleaned:
+        return None
+
+    region = _resolve_region(default_country_code, default_region)
+
+    direct = normalize_phone(
+        cleaned,
+        default_country_code=default_country_code,
+        default_region=region,
+    )
+    if direct is not None:
+        return direct
+
+    for match in PhoneNumberMatcher(cleaned, region, leniency=Leniency.VALID):
+        if phonenumbers.is_valid_number(match.number):
+            return phonenumbers.format_number(match.number, PhoneNumberFormat.E164)
+
+    for regex_match in _LOOSE_CANDIDATE_RE.finditer(cleaned):
+        normalized = normalize_phone(
+            regex_match.group(0),
+            default_country_code=default_country_code,
+            default_region=region,
+        )
         if normalized is not None:
             return normalized
+
     return None
