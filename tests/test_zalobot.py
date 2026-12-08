@@ -487,6 +487,18 @@ class AppIntegrationTests(unittest.IsolatedAsyncioTestCase):
                 )
                 self.assertEqual(r3.status_code, 200)
                 self.assertEqual(r3.json()["chat_id"], "c-tcp")
+
+                r4 = await client.head("/does-not-exist")
+                self.assertEqual(r4.status_code, 404)
+                self.assertEqual(r4.content, b"")
+
+                r5 = await client.head("/health")
+                self.assertEqual(r5.status_code, 200)
+                self.assertEqual(r5.content, b"")
+
+                r6 = await client.get("/health")
+                self.assertEqual(r6.status_code, 200)
+                self.assertTrue(r6.json()["ok"])
         finally:
             server.close()
             await server.wait_closed()

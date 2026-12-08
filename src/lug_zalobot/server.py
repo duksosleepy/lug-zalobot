@@ -171,23 +171,29 @@ async def _handle_connection(
             body_done = _drain_available_body_events()
             pump_task = None if body_done else asyncio.create_task(_pump_body())
             response_started = False
+            suppress_body = False
 
             async def receive() -> Dict[str, Any]:
                 return await receive_queue.get()
 
             async def send(message: Dict[str, Any]) -> None:
-                nonlocal response_started
+                nonlocal response_started, suppress_body
                 msg_type = message["type"]
                 if msg_type == "http.response.start":
                     response_started = True
                     status = int(message["status"])
+                    suppress_body = (
+                        request_event.method == b"HEAD"
+                        or status in (204, 304)
+                        or (request_event.method == b"CONNECT" and 200 <= status < 300)
+                    )
                     headers = list(message.get("headers", []))
                     raw_out = conn.send(h11.Response(status_code=status, headers=headers))
                     writer.write(raw_out)
                     await writer.drain()
                 elif msg_type == "http.response.body":
                     body = message.get("body", b"") or b""
-                    if body:
+                    if body and not suppress_body:
                         writer.write(conn.send(h11.Data(data=body)))
                     if not message.get("more_body", False):
                         writer.write(conn.send(h11.EndOfMessage()))
@@ -210,7 +216,8 @@ async def _handle_connection(
                             )
                         )
                     )
-                    writer.write(conn.send(h11.Data(data=body)))
+                    if request_event.method != b"HEAD":
+                        writer.write(conn.send(h11.Data(data=body)))
                     writer.write(conn.send(h11.EndOfMessage()))
                     await writer.drain()
             finally:

@@ -94,7 +94,7 @@ class ZaloBotApp(App):
 
     async def health(self) -> JsonResponse:
         """Health check endpoint."""
-        if err := self._require_method("GET"):
+        if err := self._require_method("GET", "HEAD"):
             return err
         return (
             200,
